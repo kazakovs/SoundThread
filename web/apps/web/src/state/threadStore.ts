@@ -1,0 +1,137 @@
+import { create } from "zustand";
+import {
+  addEdge,
+  applyEdgeChanges,
+  applyNodeChanges,
+  type Connection,
+  type Edge,
+  type EdgeChange,
+  type Node,
+  type NodeChange,
+} from "@xyflow/react";
+import type {
+  NodeDefinition,
+  NodeRegistry,
+  Thread,
+} from "@soundthread/shared";
+import { THREAD_SCHEMA_VERSION } from "@soundthread/shared";
+import { loadRegistry, defaultParams } from "../registry/index.js";
+
+/** Data carried by each React Flow node in the editor. */
+export interface EffectNodeData {
+  command: string;
+  title: string;
+  def: NodeDefinition;
+  params: Record<string, { value: number | string | boolean }>;
+  bypassed: boolean;
+  [key: string]: unknown;
+}
+
+export type STNode = Node<EffectNodeData, "effect">;
+
+interface ThreadState {
+  registry: NodeRegistry;
+  nodes: STNode[];
+  edges: Edge[];
+  nextId: number;
+  fftSize: number;
+  fftOverlap: number;
+
+  onNodesChange: (changes: NodeChange<STNode>[]) => void;
+  onEdgesChange: (changes: EdgeChange[]) => void;
+  onConnect: (conn: Connection) => void;
+  addNode: (command: string, position?: { x: number; y: number }) => void;
+  setParam: (nodeId: string, paramId: string, value: number | string | boolean) => void;
+  toggleBypass: (nodeId: string) => void;
+
+  /** Serialize the current graph into the spec's Thread wire format (§5.2). */
+  toThread: () => Thread;
+}
+
+const portIndex = (handle: string | null | undefined): number => {
+  if (!handle) return 0;
+  const n = Number(handle.split("-").pop());
+  return Number.isFinite(n) ? n : 0;
+};
+
+export const useThreadStore = create<ThreadState>((set, get) => ({
+  registry: loadRegistry(),
+  nodes: [],
+  edges: [],
+  nextId: 1,
+  fftSize: 1024,
+  fftOverlap: 3,
+
+  onNodesChange: (changes) =>
+    set({ nodes: applyNodeChanges(changes, get().nodes) }),
+
+  onEdgesChange: (changes) =>
+    set({ edges: applyEdgeChanges(changes, get().edges) }),
+
+  onConnect: (conn) => set({ edges: addEdge(conn, get().edges) }),
+
+  addNode: (command, position = { x: 120, y: 120 }) => {
+    const def = get().registry[command];
+    if (!def) return;
+    const id = String(get().nextId);
+    const node: STNode = {
+      id,
+      type: "effect",
+      position,
+      data: {
+        command,
+        title: def.title,
+        def,
+        params: defaultParams(def),
+        bypassed: false,
+      },
+    };
+    set({ nodes: [...get().nodes, node], nextId: get().nextId + 1 });
+  },
+
+  setParam: (nodeId, paramId, value) =>
+    set({
+      nodes: get().nodes.map((n) =>
+        n.id === nodeId
+          ? {
+              ...n,
+              data: {
+                ...n.data,
+                params: { ...n.data.params, [paramId]: { value } },
+              },
+            }
+          : n,
+      ),
+    }),
+
+  toggleBypass: (nodeId) =>
+    set({
+      nodes: get().nodes.map((n) =>
+        n.id === nodeId
+          ? { ...n, data: { ...n.data, bypassed: !n.data.bypassed } }
+          : n,
+      ),
+    }),
+
+  toThread: () => {
+    const { nodes, edges, fftSize, fftOverlap } = get();
+    return {
+      schemaVersion: THREAD_SCHEMA_VERSION,
+      fftSize,
+      fftOverlap,
+      nodes: nodes.map((n) => ({
+        id: Number(n.id),
+        command: n.data.command,
+        position: { x: n.position.x, y: n.position.y },
+        params: n.data.params,
+        bypassed: n.data.bypassed,
+      })),
+      connections: edges.map((e) => ({
+        fromNodeId: Number(e.source),
+        fromPort: portIndex(e.sourceHandle),
+        toNodeId: Number(e.target),
+        toPort: portIndex(e.targetHandle),
+      })),
+    };
+  },
+}));
