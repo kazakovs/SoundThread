@@ -21,10 +21,54 @@ body,
   color: var(--st-text);
 }
 
+.st-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
 .st-layout {
   display: grid;
   grid-template-columns: 240px 1fr;
-  height: 100vh;
+  flex: 1;
+  min-height: 0;
+}
+
+.st-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--st-panel);
+  border-bottom: 1px solid var(--st-border);
+  flex-wrap: wrap;
+}
+
+.st-toolbar button,
+.st-toolbar select {
+  padding: 5px 10px;
+  background: var(--st-bg);
+  border: 1px solid var(--st-border);
+  color: var(--st-text);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.st-toolbar button:hover {
+  border-color: var(--st-audio);
+}
+
+.st-toolbar__sep {
+  width: 1px;
+  height: 22px;
+  background: var(--st-border);
+  margin: 0 4px;
+}
+
+.st-toolbar__status {
+  margin-left: auto;
+  opacity: 0.7;
+  font-size: 12px;
 }
 
 .st-palette {

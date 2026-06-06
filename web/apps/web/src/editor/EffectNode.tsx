@@ -14,18 +14,22 @@ export function EffectNode({ id, data }: NodeProps<STNode>) {
 
   const hasInput = def.kind !== "input" && def.kind !== "synthesis";
   const hasOutput = def.kind !== "output";
+  const inletCount = Math.max(1, data.inletCount);
 
   return (
     <div className={`st-node${data.bypassed ? " bypassed" : ""}`}>
-      {hasInput && (
-        <Handle
-          id="in-0"
-          type="target"
-          position={Position.Left}
-          data-porttype={def.inputType}
-          isValidConnection={(c) => connectionAllowed(c.source, def.inputType)}
-        />
-      )}
+      {hasInput &&
+        Array.from({ length: inletCount }, (_, i) => (
+          <Handle
+            key={`in-${i}`}
+            id={`in-${i}`}
+            type="target"
+            position={Position.Left}
+            data-porttype={def.inputType}
+            style={{ top: `${((i + 1) / (inletCount + 1)) * 100}%` }}
+            isValidConnection={(c) => connectionAllowed(c.source, def.inputType)}
+          />
+        ))}
 
       <div className="st-node__title">
         <span>{def.title}</span>
@@ -41,13 +45,10 @@ export function EffectNode({ id, data }: NodeProps<STNode>) {
       </div>
 
       <div className="st-node__body">
-        {def.parameters.length === 0 && (
+        {def.kind === "input" && <InputFilePicker nodeId={id} data={data} />}
+        {def.parameters.length === 0 && def.kind !== "input" && (
           <span style={{ opacity: 0.5 }}>
-            {def.kind === "input"
-              ? "(upload audio)"
-              : def.kind === "output"
-                ? "(downloadable result)"
-                : "no parameters"}
+            {def.kind === "output" ? "(downloadable result)" : "no parameters"}
           </span>
         )}
         {def.parameters.map((p) => (
@@ -72,6 +73,38 @@ export function EffectNode({ id, data }: NodeProps<STNode>) {
   );
 }
 
+function InputFilePicker({
+  nodeId,
+  data,
+}: {
+  nodeId: string;
+  data: { inputFileName?: string; inputFileUrl?: string };
+}) {
+  const setInputFile = useThreadStore((s) => s.setInputFile);
+  return (
+    <div className="st-param">
+      <input
+        type="file"
+        accept="audio/wav,audio/*"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          // Local preview only; server upload happens at run time (spec §7.2).
+          setInputFile(nodeId, file.name, URL.createObjectURL(file));
+        }}
+      />
+      {data.inputFileName && (
+        <div style={{ marginTop: 4 }}>
+          <div style={{ opacity: 0.7, fontSize: 11 }}>{data.inputFileName}</div>
+          {data.inputFileUrl && (
+            <audio controls src={data.inputFileUrl} style={{ width: "100%", height: 28 }} />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ParamControl({
   param,
   value,
@@ -81,7 +114,12 @@ function ParamControl({
   value: number | string | boolean | undefined;
   onChange: (v: number | string | boolean) => void;
 }) {
-  if (param.uitype === "checkbutton") {
+  // Structural controls are not value editors here.
+  if (param.uitype === "button" || param.uitype === "addremoveinlets") {
+    return null;
+  }
+
+  if (param.uitype === "checkbutton" || param.uitype === "toggle") {
     return (
       <div className="st-param">
         <label>
@@ -92,6 +130,20 @@ function ParamControl({
           />{" "}
           {param.paramname}
         </label>
+      </div>
+    );
+  }
+
+  if (param.uitype === "lineedit") {
+    return (
+      <div className="st-param">
+        <label>{param.paramname}</label>
+        <input
+          type="text"
+          value={String(value ?? "")}
+          onChange={(e) => onChange(e.target.value)}
+          style={{ width: "100%" }}
+        />
       </div>
     );
   }

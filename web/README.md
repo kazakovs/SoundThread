@@ -48,8 +48,11 @@ will later be POSTed to `/api/jobs`.
 ## What's wired vs stubbed
 
 - ✅ `apps/web` — working registry-driven node editor: searchable palette,
-  add/connect nodes, typed audio/pvoc ports, per-parameter controls, bypass,
-  `Thread` serialization. Now driven by the full 129-node registry.
+  add/connect nodes, typed audio/pvoc ports (incl. multi-inlet), per-parameter
+  controls (slider/option/check/toggle/lineedit), bypass, input-file picker with
+  Web Audio preview, and a toolbar: New / Open JSON / Save JSON / Import .thd /
+  Save & Open Project (localStorage stand-in for the future API). Driven by the
+  full 129-node registry.
 - ✅ `packages/shared` — the full data contract (§5 of the spec).
 - ✅ `packages/registry` — `process_help.json` → typed `NodeRegistry` converter
   (`pnpm --filter @soundthread/registry generate`) and `importLegacyThread()`
